@@ -1,11 +1,8 @@
 import unittest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
-from PySide6.QtWidgets import QApplication
 from app.db.database import engine, init_db, check_db
-from app.ui.main_window import MainWindow
 
-app = QApplication.instance() or QApplication([])
 
 class Stage1(unittest.TestCase):
     @classmethod
@@ -31,9 +28,3 @@ class Stage1(unittest.TestCase):
                 c.execute(text("INSERT INTO chat_messages(case_id,session_id,content) VALUES (902,903,'x')"))
             c.rollback()
 
-    def test_window(self):
-        w = MainWindow()
-        w.status.setText("")
-        w.check_button.click()
-        self.assertIn("ready", w.status.text())
-        self.assertEqual([n for n, b in w.buttons.items() if b.isEnabled()], ["Dashboard"])

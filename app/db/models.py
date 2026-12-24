@@ -58,9 +58,9 @@ Session_ = table("chat_sessions", case_id=fk("cases.id"), user_id=fk("users.id")
 table("chat_messages", case_id=fk("cases.id"), session_id=Column(Integer, nullable=False),
       role=s(20), content=Column(Text, nullable=False), citations=Column(JSONB), created_at=created(),
       args=(same_case("session_id", "chat_sessions"),))
-table("generated_reports", case_id=fk("cases.id"), user_id=fk("users.id"), kind=s(40),
+Report = table("generated_reports", case_id=fk("cases.id"), user_id=fk("users.id"), kind=s(40),
       version=Column(Integer, nullable=False), path=Column(Text, nullable=False), created_at=created(),
       args=(UniqueConstraint("case_id", "kind", "version"),))
-table("audit_logs", user_id=fk("users.id", True), case_id=fk("cases.id", True),
+AuditLog = table("audit_logs", user_id=fk("users.id", True), case_id=fk("cases.id", True),
       action=Column(String(60), nullable=False), detail=Column(Text), created_at=created())
 table("document_templates", name=Column(String(120), unique=True, nullable=False), body=Column(Text, nullable=False))
