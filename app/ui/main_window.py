@@ -7,9 +7,10 @@ from app.db.database import check_db
 from app.ui.pages import Dashboard, Cases, button, guard
 from app.ui.evidence_page import EvidencePage
 from app.ui.analysis_page import AnalysisPage
+from app.ui.intel_page import IntelPage
 
 LATER = [("AI Investigation Chat", 6),
-         ("Intelligence Analysis", 5), ("Reports", 7), ("Audit Logs", 8), ("Settings", 8)]
+         ("Reports", 7), ("Audit Logs", 8), ("Settings", 8)]
 STYLE = """
 QWidget { background:#0a1628; color:#dce8f5; font-family:'Segoe UI'; font-size:14px; }
 #side, #side QWidget { background:#0f2038; }
@@ -73,8 +74,9 @@ class MainWindow(QMainWindow):
         self.cases = Cases(uid)
         self.evidence = EvidencePage(uid)
         self.analysis = AnalysisPage(uid)
+        self.intel = IntelPage(uid)
         self.buttons = {}
-        for index, (title, page) in enumerate((("Dashboard", self.dashboard), ("Cases", self.cases), ("Evidence Manager", self.evidence), ("File Analysis", self.analysis))):
+        for index, (title, page) in enumerate((("Dashboard", self.dashboard), ("Cases", self.cases), ("Evidence Manager", self.evidence), ("File Analysis", self.analysis), ("Intelligence Analysis", self.intel))):
             self.stack.addWidget(page)
             b = QPushButton(title, checkable=True, autoExclusive=True)
             b.clicked.connect(lambda _=False, i=index: self.go(i))
@@ -93,5 +95,5 @@ class MainWindow(QMainWindow):
 
     def go(self, index):
         self.stack.setCurrentIndex(index)
-        self.buttons[["Dashboard", "Cases", "Evidence Manager", "File Analysis"][index]].setChecked(True)
+        self.buttons[["Dashboard", "Cases", "Evidence Manager", "File Analysis", "Intelligence Analysis"][index]].setChecked(True)
         self.stack.currentWidget().refresh()

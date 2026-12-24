@@ -1,4 +1,4 @@
-# AI Investigation Chat & CoWork System — Stages 1-4
+# AI Investigation Chat & CoWork System — Stages 1-5
 
 ## Setup (Windows, PowerShell)
 1. Install Python 3.12 and PostgreSQL.
@@ -16,7 +16,7 @@ login, officer case isolation, case validation, the case screen and auto-lock. T
 
 ## Stages
 1 structure, database, window (done) · 2 login, dashboard, cases (done) · 3 evidence, SHA-256 (done) ·
-4 parsers (done) · 5 analysis · 6 local AI chat · 7 reports · 8 security testing, packaging
+4 parsers (done) · 5 analysis (done) · 6 local AI chat · 7 reports · 8 security testing, packaging
 
 ## Access rules
 Officers see only the cases they created; Administrators see all. Auto-lock defaults to 5 minutes
@@ -33,3 +33,7 @@ Confirm a file in Evidence Manager, then choose its record type in File Analysis
 only (PDF and TXT are inventoried but not parsed), 50 MB maximum. Dates: DD-MM-YYYY or YYYY-MM-DD,
 times as recorded in the source (no time zone conversion). Store long numbers as text in Excel.
 Column names accepted are listed in `app/parsers/fields.py`. Rejected rows are shown once, not saved.
+
+## Analysis (Stage 5)
+Contacts, daily and hourly activity, monthly debits/credits and cross-record matches, each with source
+file and row. A spike is a day with 5+ records above mean + 2 standard deviations (7+ day span).
