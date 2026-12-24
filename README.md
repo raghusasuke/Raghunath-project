@@ -1,4 +1,4 @@
-# AI Investigation Chat & CoWork System — Stages 1-2
+# AI Investigation Chat & CoWork System — Stages 1-3
 
 ## Setup (Windows, PowerShell)
 1. Install Python 3.12 and PostgreSQL.
@@ -15,10 +15,15 @@ Tests cover: 14 tables, repeatable setup, append-only audit log, case isolation,
 login, officer case isolation, case validation, the case screen and auto-lock. Tested on Linux, not yet on Windows.
 
 ## Stages
-1 structure, database, window (done) · 2 login, dashboard, cases (done) · 3 evidence, SHA-256 ·
+1 structure, database, window (done) · 2 login, dashboard, cases (done) · 3 evidence, SHA-256 (done) ·
 4 parsers · 5 analysis · 6 local AI chat · 7 reports · 8 security testing, packaging
 
 ## Access rules
 Officers see only the cases they created; Administrators see all. Auto-lock defaults to 5 minutes
 (`AICW_LOCK_MINUTES`) and discards unsaved form input. User creation is by local script.
 Not yet done: failed-login throttling (Stage 8).
+
+## Evidence (Stage 3)
+Scan the linked folder, verify SHA-256 hashes, then confirm files for parsing. Originals are opened
+read-only; the first recorded hash is never replaced. Symbolic links are skipped. Large folders block
+the window while hashing. `sample_data/` holds invented records for demonstration.

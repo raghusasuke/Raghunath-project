@@ -5,8 +5,9 @@ from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QHBoxLayout, 
 from app.core.auth import login
 from app.db.database import check_db
 from app.ui.pages import Dashboard, Cases, button, guard
+from app.ui.evidence_page import EvidencePage
 
-LATER = [("Evidence Manager", 3), ("File Analysis", 4), ("AI Investigation Chat", 6),
+LATER = [("File Analysis", 4), ("AI Investigation Chat", 6),
          ("Intelligence Analysis", 5), ("Reports", 7), ("Audit Logs", 8), ("Settings", 8)]
 STYLE = """
 QWidget { background:#0a1628; color:#dce8f5; font-family:'Segoe UI'; font-size:14px; }
@@ -69,8 +70,9 @@ class MainWindow(QMainWindow):
         layout, nav = QHBoxLayout(root), QVBoxLayout(side)
         self.dashboard = Dashboard(uid, lambda: self.go(1))
         self.cases = Cases(uid)
+        self.evidence = EvidencePage(uid)
         self.buttons = {}
-        for index, (title, page) in enumerate((("Dashboard", self.dashboard), ("Cases", self.cases))):
+        for index, (title, page) in enumerate((("Dashboard", self.dashboard), ("Cases", self.cases), ("Evidence Manager", self.evidence))):
             self.stack.addWidget(page)
             b = QPushButton(title, checkable=True, autoExclusive=True)
             b.clicked.connect(lambda _=False, i=index: self.go(i))
@@ -89,5 +91,5 @@ class MainWindow(QMainWindow):
 
     def go(self, index):
         self.stack.setCurrentIndex(index)
-        self.buttons[["Dashboard", "Cases"][index]].setChecked(True)
+        self.buttons[["Dashboard", "Cases", "Evidence Manager"][index]].setChecked(True)
         self.stack.currentWidget().refresh()
