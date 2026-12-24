@@ -1,4 +1,4 @@
-# AI Investigation Chat & CoWork System — Stages 1-6
+# AI Investigation Chat & CoWork System — Stages 1-7
 
 ## Setup (Windows, PowerShell)
 1. Install Python 3.12 and PostgreSQL.
@@ -16,7 +16,7 @@ login, officer case isolation, case validation, the case screen and auto-lock. T
 
 ## Stages
 1 structure, database, window (done) · 2 login, dashboard, cases (done) · 3 evidence, SHA-256 (done) ·
-4 parsers (done) · 5 analysis (done) · 6 local AI chat (done, not yet run with a real model) · 7 reports · 8 security testing, packaging
+4 parsers (done) · 5 analysis (done) · 6 local AI chat (done, not yet run with a real model) · 7 reports (done) · 8 security testing, packaging
 
 ## Access rules
 Officers see only the cases they created; Administrators see all. Auto-lock defaults to 5 minutes
@@ -44,3 +44,8 @@ Change models with `AICW_CHAT_MODEL` / `AICW_EMBED_MODEL`. Only loopback address
 models are accepted. Each answer uses case details, computed summaries (top 10 rows) and up to 25
 records, so it may not cover every record. Embeddings are cached in memory only. Automated tests use
 a stand-in server: real answer quality, Tamil included, is untested.
+
+## Reports (Stage 7)
+Saved under `AICW_REPORT_DIR` (default `~/AICW_reports`), one new version per generation, never
+overwritten. Evidence hashes are re-verified first. All outputs are drafts. PDF is produced with Qt
+rather than ReportLab for correct Tamil shaping. No legal advice is generated.

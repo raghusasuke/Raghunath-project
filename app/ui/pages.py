@@ -2,6 +2,7 @@ from PySide6.QtCore import QDate, Qt
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QLineEdit, QDateEdit,
     QPlainTextEdit, QFormLayout, QTableWidget, QTableWidgetItem, QFileDialog, QMessageBox, QAbstractItemView)
 from app.core import cases
+from app.reports import service as report_service
 
 def guard(widget, fn):
     """Run an action and show a safe message instead of crashing."""
@@ -47,6 +48,9 @@ class Dashboard(QWidget):
         box.addWidget(QLabel("Recent activity"))
         self.activity = grid(["When", "Action"])
         box.addWidget(self.activity)
+        box.addWidget(QLabel("Recent reports"))
+        self.recent = grid(["Case", "Type", "Version"])
+        box.addWidget(self.recent)
         row = QHBoxLayout(); box.addLayout(row)
         button("New / open case", go_cases, row)
         button("Refresh", self.refresh, row)
@@ -56,6 +60,7 @@ class Dashboard(QWidget):
             stats, activity = cases.dashboard(self.uid)
             self.stats.setText("     ".join(f"{k}: {v}" for k, v in stats.items()))
             fill(self.activity, stamp(activity))
+            fill(self.recent, [r[1:4] for r in report_service.recent(self.uid, 5)])
         guard(self, run)
 
 class Cases(QWidget):
