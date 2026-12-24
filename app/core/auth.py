@@ -1,5 +1,6 @@
 import bcrypt
-from sqlalchemy import select
+from datetime import timedelta
+from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from app.db.database import engine
 from app.db.models import User, Role, AuditLog
@@ -33,11 +34,44 @@ def login(username: str, password: str):
     """Returns the user id, or None. Both outcomes are audited."""
     pw = password.encode()
     with Session(engine()) as db, db.begin():
-        user = db.scalar(select(User).where(User.username == username.strip().lower()))
+        user = db.scalar(select(User).where(User.username == username.strip().lower())
+                         .with_for_update())  # no parallel guessing
+        if user and _failures(db, user.id) >= 5:
+            audit(db, user.id, "login_blocked")
+            return None
         stored = user.password_hash.encode() if user else _DUMMY
         ok = len(pw) <= 72 and bcrypt.checkpw(pw, stored) and user is not None
         audit(db, user.id if user else None, "login_ok" if ok else "login_failed")
         return user.id if ok else None
+
+def _failures(db, uid):
+    """Failed logins in the last 15 minutes since the last success."""
+    last_ok = db.scalar(select(func.max(AuditLog.id)).where(AuditLog.user_id == uid, AuditLog.action == "login_ok"))
+    return db.scalar(select(func.count()).select_from(AuditLog).where(
+        AuditLog.user_id == uid, AuditLog.action == "login_failed", AuditLog.id > (last_ok or 0),
+        AuditLog.created_at > func.now() - timedelta(minutes=15)))
+
+def add_user(actor, username, password, role):
+    with Session(engine()) as db:
+        if role_of(db, actor) != ADMIN:
+            raise PermissionError("Only an Administrator can add users.")
+    uid = create_user(username, password, role)
+    record(actor, "user_added")
+    return uid
+
+def change_password(uid, old, new):
+    if len(new) < 10 or len(new.encode()) > 72:
+        raise ValueError("New password must be at least 10 characters and at most 72 bytes.")
+    with Session(engine()) as db, db.begin():
+        user = db.get(User, uid)
+        if user is None or len(old.encode()) > 72 or not bcrypt.checkpw(old.encode(), user.password_hash.encode()):
+            raise ValueError("Current password is wrong.")
+        user.password_hash = bcrypt.hashpw(new.encode(), bcrypt.gensalt()).decode()
+        audit(db, uid, "password_changed")
+
+def record(uid, action):
+    with Session(engine()) as db, db.begin():
+        audit(db, uid, action)
 
 def role_of(db, user_id: int) -> str:
     role = db.scalar(select(Role.name).join(User, User.role_id == Role.id).where(User.id == user_id))

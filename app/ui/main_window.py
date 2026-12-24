@@ -2,7 +2,7 @@ import os
 from PySide6.QtCore import QEvent, QTimer, Qt
 from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QLabel,
                                QLineEdit, QPushButton, QStackedWidget)
-from app.core.auth import login
+from app.core.auth import login, record
 from app.db.database import check_db
 from app.ui.pages import Dashboard, Cases, button, guard
 from app.ui.evidence_page import EvidencePage
@@ -10,8 +10,8 @@ from app.ui.analysis_page import AnalysisPage
 from app.ui.intel_page import IntelPage
 from app.ui.chat_page import ChatPage
 from app.ui.reports_page import ReportsPage
+from app.ui.admin_pages import AuditPage, SettingsPage
 
-LATER = [("Audit Logs", 8), ("Settings", 8)]
 STYLE = """
 QWidget { background:#0a1628; color:#dce8f5; font-family:'Segoe UI'; font-size:14px; }
 #side, #side QWidget { background:#0f2038; }
@@ -33,6 +33,7 @@ class MainWindow(QMainWindow):
         self.idle = QTimer(self, singleShot=True, interval=minutes * 60_000)
         self.idle.timeout.connect(lambda: self.lock("Locked after inactivity."))
         QApplication.instance().installEventFilter(self)
+        self.uid = None
         self.lock()
 
     def eventFilter(self, obj, event):
@@ -44,6 +45,9 @@ class MainWindow(QMainWindow):
     def lock(self, message=""):
         """Also used for logout: discards the workspace and all case data on screen."""
         self.idle.stop()
+        if self.uid:
+            uid, self.uid = self.uid, None
+            guard(self, lambda: record(uid, "session_locked" if "inactivity" in message else "logout"))
         for w in QApplication.topLevelWidgets():  # close open dialogs that may show case data
             if w is not self and w.isVisible() and w.inherits("QDialog"):
                 w.close()
@@ -78,14 +82,14 @@ class MainWindow(QMainWindow):
         self.intel = IntelPage(uid)
         self.chat = ChatPage(uid)
         self.reports = ReportsPage(uid)
+        self.audit = AuditPage(uid)
+        self.settings = SettingsPage(uid)
+        self.uid = uid
         self.buttons = {}
-        for index, (title, page) in enumerate((("Dashboard", self.dashboard), ("Cases", self.cases), ("Evidence Manager", self.evidence), ("File Analysis", self.analysis), ("Intelligence Analysis", self.intel), ("AI Investigation Chat", self.chat), ("Reports", self.reports))):
+        for index, (title, page) in enumerate((("Dashboard", self.dashboard), ("Cases", self.cases), ("Evidence Manager", self.evidence), ("File Analysis", self.analysis), ("Intelligence Analysis", self.intel), ("AI Investigation Chat", self.chat), ("Reports", self.reports), ("Audit Logs", self.audit), ("Settings", self.settings))):
             self.stack.addWidget(page)
             b = QPushButton(title, checkable=True, autoExclusive=True)
             b.clicked.connect(lambda _=False, i=index: self.go(i))
-            nav.addWidget(b); self.buttons[title] = b
-        for title, stage in LATER:
-            b = QPushButton(f"{title} · Stage {stage}", enabled=False)
             nav.addWidget(b); self.buttons[title] = b
         out = QPushButton("Logout")
         out.clicked.connect(lambda: self.lock("Logged out."))
@@ -98,5 +102,5 @@ class MainWindow(QMainWindow):
 
     def go(self, index):
         self.stack.setCurrentIndex(index)
-        self.buttons[["Dashboard", "Cases", "Evidence Manager", "File Analysis", "Intelligence Analysis", "AI Investigation Chat", "Reports"][index]].setChecked(True)
+        list(self.buttons.values())[index].setChecked(True)
         self.stack.currentWidget().refresh()

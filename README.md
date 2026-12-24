@@ -16,12 +16,12 @@ login, officer case isolation, case validation, the case screen and auto-lock. T
 
 ## Stages
 1 structure, database, window (done) · 2 login, dashboard, cases (done) · 3 evidence, SHA-256 (done) ·
-4 parsers (done) · 5 analysis (done) · 6 local AI chat (done, not yet run with a real model) · 7 reports (done) · 8 security testing, packaging
+4 parsers (done) · 5 analysis (done) · 6 local AI chat (done, not yet run with a real model) · 7 reports (done) · 8 security testing, packaging (Windows build not yet verified)
 
 ## Access rules
 Officers see only the cases they created; Administrators see all. Auto-lock defaults to 5 minutes
 (`AICW_LOCK_MINUTES`) and discards unsaved form input. User creation is by local script.
-Not yet done: failed-login throttling (Stage 8).
+Five failed logins block that account for 15 minutes.
 
 ## Evidence (Stage 3)
 Scan the linked folder, verify SHA-256 hashes, then confirm files for parsing. Originals are opened
@@ -49,3 +49,9 @@ a stand-in server: real answer quality, Tamil included, is untested.
 Saved under `AICW_REPORT_DIR` (default `~/AICW_reports`), one new version per generation, never
 overwritten. Evidence hashes are re-verified first. All outputs are drafts. PDF is produced with Qt
 rather than ReportLab for correct Tamil shaping. No legal advice is generated.
+
+## Security and packaging (Stage 8)
+- After `init_db`, run `psql -U postgres -d aicw -f scripts/app_role.sql`, set a password with
+  `\password aicw_app`, and run the app as `aicw_app`, which cannot alter audit records.
+- Build on Windows: `.\build_windows.ps1`. Run `dist\AICW-setup\AICW-setup.exe` once (as the database
+  owner), then `dist\AICW\AICW.exe`. See TESTING.md.

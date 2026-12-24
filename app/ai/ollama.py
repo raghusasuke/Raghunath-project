@@ -29,3 +29,14 @@ def chat(messages):
     body = {"model": settings()[1], "messages": messages, "stream": False,
             "options": {"temperature": 0.1, "num_ctx": 8192}}
     return _post("/api/chat", body)["message"]["content"].strip()
+
+def status():
+    url, chat_model, embed_model = settings()
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open(url + "/api/tags", timeout=5) as response:
+            names = {m["name"] for m in json.load(response)["models"]}
+    except (OSError, ValueError, KeyError):
+        return "Ollama is not reachable on this computer."
+    return "; ".join(f"{m}: {'installed' if m in names or m + ':latest' in names else 'NOT installed'}"
+                     for m in (chat_model, embed_model))
