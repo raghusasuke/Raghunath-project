@@ -45,12 +45,12 @@ def record(name, **cols):
 def s(n=80): return Column(String(n))
 def t(): return Column(DateTime)
 
-record("cdr_records", calling=s(20), called=s(20), started_at=t(), duration_s=Column(Integer),
+CDR = record("cdr_records", calling=s(20), called=s(20), started_at=t(), duration_s=Column(Integer),
        call_type=s(20), imei=s(20), imsi=s(20), cell_id=s(40))
-record("ipdr_records", src_ip=s(45), dst_ip=s(45), src_port=Column(Integer), dst_port=Column(Integer),
+IPDR = record("ipdr_records", src_ip=s(45), dst_ip=s(45), src_port=Column(Integer), dst_port=Column(Integer),
        started_at=t(), ended_at=t(), bytes=Column(BigInteger))
-record("caf_records", subscriber=s(120), address=Column(Text), sim=s(30), operator=s(), activated=Column(Date))
-record("bank_transactions", txn_date=Column(Date), narration=Column(Text), debit=Column(Numeric(16, 2)),
+CAF = record("caf_records", subscriber=s(120), address=Column(Text), sim=s(30), operator=s(), activated=Column(Date))
+Bank = record("bank_transactions", txn_date=Column(Date), narration=Column(Text), debit=Column(Numeric(16, 2)),
        credit=Column(Numeric(16, 2)), balance=Column(Numeric(16, 2)), reference=s())
 
 Session_ = table("chat_sessions", case_id=fk("cases.id"), user_id=fk("users.id"), title=s(200),

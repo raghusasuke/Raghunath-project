@@ -1,0 +1,2 @@
+source_ip,destination_ip,source_port,destination_port,session_start,session_end,data_volume
+192.0.2.10,198.51.100.5,50000,443,2026-01-05 10:00:00,2026-01-05 10:05:00,2048

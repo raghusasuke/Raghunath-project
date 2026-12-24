@@ -1,4 +1,4 @@
-# AI Investigation Chat & CoWork System — Stages 1-3
+# AI Investigation Chat & CoWork System — Stages 1-4
 
 ## Setup (Windows, PowerShell)
 1. Install Python 3.12 and PostgreSQL.
@@ -16,7 +16,7 @@ login, officer case isolation, case validation, the case screen and auto-lock. T
 
 ## Stages
 1 structure, database, window (done) · 2 login, dashboard, cases (done) · 3 evidence, SHA-256 (done) ·
-4 parsers · 5 analysis · 6 local AI chat · 7 reports · 8 security testing, packaging
+4 parsers (done) · 5 analysis · 6 local AI chat · 7 reports · 8 security testing, packaging
 
 ## Access rules
 Officers see only the cases they created; Administrators see all. Auto-lock defaults to 5 minutes
@@ -27,3 +27,9 @@ Not yet done: failed-login throttling (Stage 8).
 Scan the linked folder, verify SHA-256 hashes, then confirm files for parsing. Originals are opened
 read-only; the first recorded hash is never replaced. Symbolic links are skipped. Large folders block
 the window while hashing. `sample_data/` holds invented records for demonstration.
+
+## Parsing (Stage 4)
+Confirm a file in Evidence Manager, then choose its record type in File Analysis. CSV, XLSX and XLS
+only (PDF and TXT are inventoried but not parsed), 50 MB maximum. Dates: DD-MM-YYYY or YYYY-MM-DD,
+times as recorded in the source (no time zone conversion). Store long numbers as text in Excel.
+Column names accepted are listed in `app/parsers/fields.py`. Rejected rows are shown once, not saved.
