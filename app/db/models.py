@@ -55,7 +55,7 @@ Bank = record("bank_transactions", txn_date=Column(Date), narration=Column(Text)
 
 Session_ = table("chat_sessions", case_id=fk("cases.id"), user_id=fk("users.id"), title=s(200),
                  created_at=created(), args=(UniqueConstraint("id", "case_id"),))
-table("chat_messages", case_id=fk("cases.id"), session_id=Column(Integer, nullable=False),
+Message = table("chat_messages", case_id=fk("cases.id"), session_id=Column(Integer, nullable=False),
       role=s(20), content=Column(Text, nullable=False), citations=Column(JSONB), created_at=created(),
       args=(same_case("session_id", "chat_sessions"),))
 Report = table("generated_reports", case_id=fk("cases.id"), user_id=fk("users.id"), kind=s(40),

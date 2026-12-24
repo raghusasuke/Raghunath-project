@@ -1,4 +1,4 @@
-# AI Investigation Chat & CoWork System — Stages 1-5
+# AI Investigation Chat & CoWork System — Stages 1-6
 
 ## Setup (Windows, PowerShell)
 1. Install Python 3.12 and PostgreSQL.
@@ -16,7 +16,7 @@ login, officer case isolation, case validation, the case screen and auto-lock. T
 
 ## Stages
 1 structure, database, window (done) · 2 login, dashboard, cases (done) · 3 evidence, SHA-256 (done) ·
-4 parsers (done) · 5 analysis (done) · 6 local AI chat · 7 reports · 8 security testing, packaging
+4 parsers (done) · 5 analysis (done) · 6 local AI chat (done, not yet run with a real model) · 7 reports · 8 security testing, packaging
 
 ## Access rules
 Officers see only the cases they created; Administrators see all. Auto-lock defaults to 5 minutes
@@ -37,3 +37,10 @@ Column names accepted are listed in `app/parsers/fields.py`. Rejected rows are s
 ## Analysis (Stage 5)
 Contacts, daily and hourly activity, monthly debits/credits and cross-record matches, each with source
 file and row. A spike is a day with 5+ records above mean + 2 standard deviations (7+ day span).
+
+## Local AI chat (Stage 6)
+Install Ollama, then `ollama pull gemma3:4b` and `ollama pull bge-m3`. Start Ollama and the app.
+Change models with `AICW_CHAT_MODEL` / `AICW_EMBED_MODEL`. Only loopback addresses and non-cloud
+models are accepted. Each answer uses case details, computed summaries (top 10 rows) and up to 25
+records, so it may not cover every record. Embeddings are cached in memory only. Automated tests use
+a stand-in server: real answer quality, Tamil included, is untested.
