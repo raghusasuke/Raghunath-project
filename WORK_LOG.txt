@@ -1,9 +1,0 @@
-Project work log - 24 December 2026
-
-Project: D:\college\agentic ai\Hackathon-latest\Hackathon--main
-Completed: demo sign-in, UI polish and MongoDB Atlas persistence.
-Synthetic case survived restart; old in-memory data was not migrated.
-Gemini replaced Ollama; keyword ranking replaced local embeddings.
-Gemini 3.5 Flash-Lite live synthetic test returned OK; 2 mock tests passed.
-Key stored privately; no paid plan. Full chat GUI, evidence and parsing untested.
-No Git commit or push yet. Keep credentials out of version control.
