@@ -1,13 +1,11 @@
 import re
 from math import sqrt
 from pathlib import Path
-from sqlalchemy import select
-from sqlalchemy.orm import Session
 from app.ai import ollama
 from app.analysis.indicators import analyse
 from app.core.auth import audit
 from app.core.cases import _owned
-from app.db.database import engine
+from app.db.database import read, write
 from app.db.models import Parsed, Evidence, Session_, Message
 
 SYSTEM = """You assist an investigating officer with ONE case. Rules:
@@ -40,11 +38,13 @@ def _retrieve(records, question, k=25):
 
 def build_sources(uid, case_id, question):
     analysis = analyse(uid, case_id)
-    with Session(engine()) as db:
+    with read() as db:
         case = _owned(db, uid, case_id)
-        files = db.execute(select(Evidence.path, Evidence.status).where(Evidence.case_id == case_id)).all()
-        rows = db.execute(select(Parsed, Evidence.path).join(Evidence, Parsed.evidence_id == Evidence.id)
-                          .where(Parsed.case_id == case_id).order_by(Parsed.id)).all()
+        evidence = {e.id: e for e in db.find(Evidence, {"case_id": case_id})}
+        files = [(e.path, e.status) for e in evidence.values()]
+        rows = [(p, evidence[p.evidence_id].path)
+                for p in db.find(Parsed, {"case_id": case_id}, [("_id", 1)])
+                if p.evidence_id in evidence]
         types = {p.record_type for p, _ in rows}
         sources = [("case details", f"Crime number {case.crime_number}; station {case.police_station}; district "
                     f"{case.district}; incident date {case.incident_date}; description: {case.description or 'none'}"),
@@ -76,23 +76,21 @@ def check(answer, sources, question):
 
 def _session(db, uid, case_id, session_id):
     _owned(db, uid, case_id)
-    s = db.scalar(select(Session_).where(Session_.id == session_id, Session_.case_id == case_id))
+    s = db.one(Session_, {"_id": session_id, "case_id": case_id})
     if s is None:
         raise PermissionError("Conversation not found for this case.")
     return s
 
 def sessions(uid, case_id):
-    with Session(engine()) as db:
+    with read() as db:
         _owned(db, uid, case_id)
-        return db.execute(select(Session_.id, Session_.title).where(Session_.case_id == case_id)
-                          .order_by(Session_.id.desc())).all()
+        return [(r.id, r.title) for r in db.find(Session_, {"case_id": case_id}, [("_id", -1)])]
 
 def history(uid, case_id, session_id):
-    with Session(engine()) as db:
+    with read() as db:
         _session(db, uid, case_id, session_id)
-        return db.execute(select(Message.role, Message.content, Message.citations)
-                          .where(Message.session_id == session_id, Message.case_id == case_id)
-                          .order_by(Message.id)).all()
+        return [(r.role, r.content, r.citations) for r in db.find(
+            Message, {"session_id": session_id, "case_id": case_id}, [("_id", 1)])]
 
 def ask(uid, case_id, session_id, question):
     """session_id None starts a new conversation. Returns the session id."""
@@ -110,16 +108,14 @@ def ask(uid, case_id, session_id, question):
     warnings, cited = check(answer, sources, question)
     if warnings:
         answer += f"\n\nWARNING: verify manually, this answer {'; '.join(warnings)}."
-    with Session(engine()) as db, db.begin():
+    with write() as db:
         if session_id:
             _session(db, uid, case_id, session_id)
         else:
             _owned(db, uid, case_id)
-            s = Session_(case_id=case_id, user_id=uid, title=question[:60])
-            db.add(s); db.flush(); session_id = s.id
+            session_id = db.insert(Session_, case_id=case_id, user_id=uid, title=question[:60])
         for role, content, cites in (("user", question, None),
                                      ("assistant", answer, {t: sources[t][0] for t in cited})):
-            db.add(Message(case_id=case_id, session_id=session_id, role=role, content=content, citations=cites))
-            db.flush()
+            db.insert(Message, case_id=case_id, session_id=session_id, role=role, content=content, citations=cites)
         audit(db, uid, "chat_question", case_id)
     return session_id

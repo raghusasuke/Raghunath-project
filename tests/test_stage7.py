@@ -1,3 +1,4 @@
+import tests.mongo_fixture  # isolated MongoDB test backend
 import io, os, tempfile, unittest, uuid
 from datetime import date
 from pathlib import Path

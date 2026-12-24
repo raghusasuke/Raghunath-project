@@ -1,3 +1,4 @@
+import tests.mongo_fixture  # isolated MongoDB test backend
 import unittest, uuid
 from collections import Counter
 from datetime import date, timedelta

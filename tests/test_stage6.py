@@ -1,3 +1,4 @@
+import tests.mongo_fixture  # isolated MongoDB test backend
 import json, os, threading, time, unittest, uuid
 from datetime import date
 from http.server import BaseHTTPRequestHandler, HTTPServer

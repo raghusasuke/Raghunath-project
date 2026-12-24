@@ -1,22 +1,16 @@
-"""Case services. Permissions are checked here, not in the UI.
-Officers see their own cases; Administrators see all."""
+"""Case services. Officers see their own cases; Administrators see all."""
 import os
 from datetime import date
-from sqlalchemy import select, func
-from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from pymongo.errors import DuplicateKeyError
 from app.core.auth import ADMIN, audit, role_of
-from app.db.database import engine
+from app.db.database import read, write
 from app.db.models import Case, Evidence, Report, AuditLog
 
-def _visible(db, uid, model=Case):
-    q = select(model)
-    if role_of(db, uid) != ADMIN:
-        q = q.where(Case.created_by == uid)
-    return q
+def _visible(db, uid):
+    return {} if role_of(db, uid) == ADMIN else {"created_by": uid}
 
 def _owned(db, uid, case_id):
-    case = db.scalar(_visible(db, uid).where(Case.id == case_id))
+    case = db.one(Case, {"_id": case_id, **_visible(db, uid)})
     if case is None:
         raise PermissionError("Case not found or access denied.")
     return case
@@ -32,54 +26,53 @@ def create_case(uid, crime_number, incident_date: date, police_station, district
     if folder and not os.path.isdir(folder):
         raise ValueError("Evidence folder does not exist.")
     try:
-        with Session(engine()) as db, db.begin():
+        with write() as db:
             role_of(db, uid)
-            case = Case(**fields, incident_date=incident_date, description=description.strip(),
-                        evidence_folder=folder or None, created_by=uid)
-            db.add(case); db.flush()
-            audit(db, uid, "case_created", case.id)
-            return case.id
-    except IntegrityError:
-        raise ValueError("This crime number already exists for that police station.")
+            cid = db.insert(Case, **fields, incident_date=incident_date, description=description.strip(),
+                            evidence_folder=folder or None, created_by=uid, status="active")
+            audit(db, uid, "case_created", cid)
+            return cid
+    except DuplicateKeyError:
+        raise ValueError("This crime number already exists for that police station.") from None
 
 def list_cases(uid):
-    with Session(engine(), expire_on_commit=False) as db:
-        return db.scalars(_visible(db, uid).order_by(Case.id.desc())).all()
+    with read() as db:
+        return db.find(Case, _visible(db, uid), [("_id", -1)])
 
 def open_case(uid, case_id):
-    with Session(engine(), expire_on_commit=False) as db, db.begin():
+    with write() as db:
         case = _owned(db, uid, case_id)
         audit(db, uid, "case_opened", case.id)
-        history = db.execute(select(AuditLog.created_at, AuditLog.action)
-                             .where(AuditLog.case_id == case.id).order_by(AuditLog.id.desc()).limit(50)).all()
-        return case, history
+        history = db.find(AuditLog, {"case_id": case.id}, [("_id", -1)], 50)
+        return case, [(r.created_at, r.action) for r in history]
 
 def set_status(uid, case_id, status):
     if status not in ("active", "completed"):
         raise ValueError("Invalid status.")
-    with Session(engine()) as db, db.begin():
-        _owned(db, uid, case_id).status = status
+    with write() as db:
+        _owned(db, uid, case_id)
+        db.update(Case, {"_id": case_id}, status=status)
         audit(db, uid, f"case_marked_{status}", case_id)
 
 def link_folder(uid, case_id, folder):
     if not os.path.isdir(folder):
         raise ValueError("Evidence folder does not exist.")
-    with Session(engine()) as db, db.begin():
-        _owned(db, uid, case_id).evidence_folder = folder
+    with write() as db:
+        _owned(db, uid, case_id)
+        db.update(Case, {"_id": case_id}, evidence_folder=folder)
         audit(db, uid, "evidence_folder_linked", case_id)
 
 def dashboard(uid):
-    with Session(engine()) as db:
-        ids = _visible(db, uid).with_only_columns(Case.id)
-        def count(model, *where):
-            return db.scalar(select(func.count()).select_from(model).where(*where))
-        activity = select(AuditLog.created_at, AuditLog.action)
-        if role_of(db, uid) != ADMIN:
-            activity = activity.where(AuditLog.user_id == uid)
+    with read() as db:
+        visible = _visible(db, uid)
+        ids = [c.id for c in db.find(Case, visible)]
+        linked = {"case_id": {"$in": ids}}
+        activity = db.find(AuditLog, {} if role_of(db, uid) == ADMIN else {"user_id": uid},
+                           [("_id", -1)], 10)
         return {
-            "Total cases": count(Case, Case.id.in_(ids)),
-            "Active cases": count(Case, Case.id.in_(ids), Case.status == "active"),
-            "Completed cases": count(Case, Case.id.in_(ids), Case.status == "completed"),
-            "Evidence files processed": count(Evidence, Evidence.case_id.in_(ids)),
-            "Reports": count(Report, Report.case_id.in_(ids)),
-        }, db.execute(activity.order_by(AuditLog.id.desc()).limit(10)).all()
+            "Total cases": len(ids),
+            "Active cases": db.count(Case, {**visible, "status": "active"}),
+            "Completed cases": db.count(Case, {**visible, "status": "completed"}),
+            "Evidence files processed": db.count(Evidence, linked),
+            "Reports": db.count(Report, linked),
+        }, [(r.created_at, r.action) for r in activity]

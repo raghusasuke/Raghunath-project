@@ -1,3 +1,4 @@
+import tests.mongo_fixture  # isolated MongoDB test backend
 import unittest, uuid
 from datetime import date
 from PySide6.QtWidgets import QApplication

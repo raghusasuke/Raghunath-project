@@ -1,3 +1,4 @@
+import tests.mongo_fixture  # isolated MongoDB test backend
 import tempfile, unittest, uuid
 from pathlib import Path
 from PySide6.QtWidgets import QApplication

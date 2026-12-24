@@ -5,11 +5,9 @@ from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
 from statistics import mean, pstdev
-from sqlalchemy import select
-from sqlalchemy.orm import Session
 from app.core.auth import audit
 from app.core.cases import _owned
-from app.db.database import engine
+from app.db.database import write
 from app.db.models import Parsed, Evidence, CDR, IPDR, CAF, Bank
 
 def phone(v):
@@ -24,9 +22,15 @@ def cite(refs):
     return "; ".join(refs[:5]) + (f"; +{len(refs) - 5} more" if len(refs) > 5 else "")
 
 def _load(db, case_id, model):
-    q = (select(model, Evidence.path, Parsed.source_ref).join(Parsed, model.record_id == Parsed.id)
-         .join(Evidence, Parsed.evidence_id == Evidence.id).where(model.case_id == case_id).order_by(model.id))
-    return [(r, f"{Path(p).name} {ref}") for r, p, ref in db.execute(q)]
+    parsed = {p.id: p for p in db.find(Parsed, {"case_id": case_id})}
+    evidence = {e.id: e for e in db.find(Evidence, {"case_id": case_id})}
+    out = []
+    for r in db.find(model, {"case_id": case_id}, [("_id", 1)]):
+        parent = parsed.get(r.record_id)
+        source = evidence.get(parent.evidence_id) if parent else None
+        if source:
+            out.append((r, f"{Path(source.path).name} {parent.source_ref}"))
+    return out
 
 def spikes(daily):
     """Days above mean + 2 standard deviations, counting quiet days as zero."""
@@ -39,7 +43,7 @@ def spikes(daily):
 
 def analyse(uid, case_id):
     """Returns {view: (headers, rows, chart)}; chart is a list of (label, value)."""
-    with Session(engine()) as db, db.begin():
+    with write() as db:
         _owned(db, uid, case_id)
         cdr, ipdr, caf, bank = [_load(db, case_id, m) for m in (CDR, IPDR, CAF, Bank)]
         audit(db, uid, "analysis_run", case_id)

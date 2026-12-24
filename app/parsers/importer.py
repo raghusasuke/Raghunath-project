@@ -1,11 +1,9 @@
 import hashlib, io, re
 from pathlib import Path
 import pandas as pd
-from sqlalchemy import select
-from sqlalchemy.orm import Session
 from app.core.auth import audit
 from app.core.cases import _owned
-from app.db.database import engine
+from app.db.database import read, write
 from app.db.models import Evidence, Parsed, CDR, IPDR, CAF, Bank
 from app.parsers.fields import SPECS
 
@@ -44,13 +42,13 @@ def _convert(row, columns, spec):
 def parse(uid, case_id, evidence_id, kind):
     """Imports one confirmed file. Returns {imported, rejected, warnings}."""
     spec, summary = SPECS[kind], {"imported": 0, "rejected": [], "warnings": []}
-    with Session(engine()) as db, db.begin():
+    with write() as db:
         _owned(db, uid, case_id)
-        ev = db.scalar(select(Evidence).where(Evidence.id == evidence_id, Evidence.case_id == case_id)
-                       .with_for_update())
+        ev = db.one(Evidence, {"_id": evidence_id, "case_id": case_id})
         if ev is None or ev.status != "confirmed":
             raise ValueError("Confirm this file in Evidence Manager first.")
-        if db.scalar(select(Parsed.id).where(Parsed.evidence_id == ev.id).limit(1)):
+        db.lock(Evidence, ev.id)
+        if db.count(Parsed, {"evidence_id": ev.id, "case_id": case_id}):
             raise ValueError("This file has already been imported.")
         path = Path(ev.path)
         if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_BYTES:
@@ -86,17 +84,16 @@ def parse(uid, case_id, evidence_id, kind):
                 except ValueError as exc:
                     summary["rejected"].append(f"{ref}: {exc}")
                     continue
-                parent = Parsed(case_id=case_id, evidence_id=ev.id, source_ref=ref, record_type=kind,
-                                raw={str(k): str(v) for k, v in row.items()})
-                db.add(parent); db.flush()
-                db.add(MODELS[kind](case_id=case_id, record_id=parent.id, **values))
+                parent_id = db.insert(Parsed, case_id=case_id, evidence_id=ev.id, source_ref=ref, record_type=kind,
+                                      raw={str(k): str(v) for k, v in row.items()})
+                db.insert(MODELS[kind], case_id=case_id, record_id=parent_id,
+                          **{field: values.get(field) for field in spec})
                 summary["imported"] += 1
         audit(db, uid, "file_parsed", case_id)
     return summary
 
 def records(uid, case_id, evidence_id, limit=500):
-    with Session(engine()) as db:
+    with read() as db:
         _owned(db, uid, case_id)
-        return db.execute(select(Parsed.source_ref, Parsed.record_type, Parsed.raw)
-                          .where(Parsed.case_id == case_id, Parsed.evidence_id == evidence_id)
-                          .order_by(Parsed.id).limit(limit)).all()
+        return [(r.source_ref, r.record_type, r.raw) for r in db.find(
+            Parsed, {"case_id": case_id, "evidence_id": evidence_id}, [("_id", 1)], limit)]
