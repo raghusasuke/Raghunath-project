@@ -1,7 +1,7 @@
 import re
 from math import sqrt
 from pathlib import Path
-from app.ai import ollama
+from app.ai import gemini
 from app.analysis.indicators import analyse
 from app.core.auth import audit
 from app.core.cases import _owned
@@ -15,26 +15,10 @@ SYSTEM = """You assist an investigating officer with ONE case. Rules:
 - Never conclude that anyone is guilty. Patterns are indicators to verify.
 - Reply in the user's language: Tamil, English, or mixed Tamil-English."""
 
-_cache = {}
-
-def _cosine(a, b):
-    norm = sqrt(sum(x * x for x in a)) * sqrt(sum(x * x for x in b))
-    return sum(x * y for x, y in zip(a, b)) / norm if norm else 0.0
-
 def _retrieve(records, question, k=25):
-    """records: [(id, text)]. Exact identifier matches first, then embedding similarity."""
-    if len(records) <= k:
-        return records
-    model = ollama.settings()[2]
-    todo = [(i, t) for i, t in records if (model, i, t) not in _cache]
-    for start in range(0, len(todo), 64):
-        batch = todo[start:start + 64]
-        for (i, t), vector in zip(batch, ollama.embed([t for _, t in batch])):
-            _cache[(model, i, t)] = vector
-    query = ollama.embed([question])[0]
-    keys = re.findall(r"\w*\d{4,}\w*", question)
-    return sorted(records, key=lambda r: (any(x in r[1] for x in keys), _cosine(query, _cache[(model, *r)])),
-                  reverse=True)[:k]
+    """Rank evidence by question terms without a local AI model."""
+    terms = set(re.findall(r"\w+", question.lower()))
+    return sorted(records, key=lambda r: sum(t in r[1].lower() for t in terms), reverse=True)[:k]
 
 def build_sources(uid, case_id, question):
     analysis = analyse(uid, case_id)
@@ -104,7 +88,7 @@ def ask(uid, case_id, session_id, question):
     messages = [{"role": "system", "content": f"{SYSTEM}\n\nSOURCES\n{block}"}]
     messages += [{"role": r, "content": re.sub(r"\[S[\d, S]*\]|\n\nWARNING:.*", "", c, flags=re.S)}
                  for r, c, _ in past]
-    answer = ollama.chat(messages + [{"role": "user", "content": question}])
+    answer = gemini.chat(messages + [{"role": "user", "content": question}])
     warnings, cited = check(answer, sources, question)
     if warnings:
         answer += f"\n\nWARNING: verify manually, this answer {'; '.join(warnings)}."

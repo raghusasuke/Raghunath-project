@@ -39,7 +39,7 @@ Use a separate Atlas test database for live integration checks.
 
 ## Stages
 1 structure, database, window (done) · 2 login, dashboard, cases (done) · 3 evidence, SHA-256 (done) ·
-4 parsers (done) · 5 analysis (done) · 6 local AI chat (done, not yet run with a real model) · 7 reports (done) · 8 security testing, packaging (Windows build not yet verified)
+4 parsers (done) | 5 analysis (done) | 6 Gemini API chat (synthetic REST test passed; UI untested) | 7 reports (done) | 8 security testing, packaging (Windows build not yet verified)
 
 ## Access rules
 Officers see only the cases they created; Administrators see all. Auto-lock defaults to 5 minutes
@@ -61,12 +61,14 @@ Column names accepted are listed in `app/parsers/fields.py`. Rejected rows are s
 Contacts, daily and hourly activity, monthly debits/credits and cross-record matches, each with source
 file and row. A spike is a day with 5+ records above mean + 2 standard deviations (7+ day span).
 
-## Local AI chat (Stage 6)
-Install Ollama, then `ollama pull gemma3:4b` and `ollama pull bge-m3`. Start Ollama and the app.
-Change models with `AICW_CHAT_MODEL` / `AICW_EMBED_MODEL`. Only loopback addresses and non-cloud
-models are accepted. Each answer uses case details, computed summaries (top 10 rows) and up to 25
-records, so it may not cover every record. Embeddings are cached in memory only. Automated tests use
-a stand-in server: real answer quality, Tamil included, is untested.
+## Gemini API chat (Stage 6)
+Chat uses Gemini 3.5 Flash-Lite and keyword-ranked case context, not a local model.
+Set GEMINI_API_KEY or create gemini-credentials.env in the project folder; see
+DEMO_README.txt for setup. Keep the key out of Git. Free-tier limits apply.
+Case context is sent to Google. Free-tier content may be used to improve Google
+products; use synthetic data for the demo.
+Automated tests use a stand-in server. A synthetic API test returned OK; the full
+chat UI and answer quality, including Tamil, are untested.
 
 ## Reports (Stage 7)
 Saved under `AICW_REPORT_DIR` (default `~/AICW_reports`), one new version per generation, never

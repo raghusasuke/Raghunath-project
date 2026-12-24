@@ -4,7 +4,7 @@ from datetime import date
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from PySide6.QtWidgets import QApplication
-from app.ai import ollama, rag
+from app.ai import gemini, rag
 from app.core import auth, cases, evidence
 from app.db.database import init_db
 from app.parsers import importer
@@ -16,8 +16,7 @@ REPLY = {"text": "Two calls are recorded [S1]."}
 class Fake(BaseHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        out = {"embeddings": [[1.0, 0.0]] * len(body["input"])} if "input" in body \
-            else {"message": {"content": REPLY["text"]}}
+        out = {"candidates": [{"content": {"parts": [{"text": REPLY["text"]}]}}]}
         data = json.dumps(out).encode()
         self.send_response(200); self.send_header("Content-Length", str(len(data))); self.end_headers()
         self.wfile.write(data)
@@ -29,11 +28,15 @@ class Stage6(unittest.TestCase):
         init_db()
         cls.server = HTTPServer(("127.0.0.1", 0), Fake)
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
-        os.environ["AICW_OLLAMA_URL"] = f"http://127.0.0.1:{cls.server.server_port}"
+        cls.old_url, cls.old_key = gemini.URL, os.environ.get("GEMINI_API_KEY")
+        gemini.URL = f"http://127.0.0.1:{cls.server.server_port}"
+        os.environ["GEMINI_API_KEY"] = "test-key"
 
     @classmethod
     def tearDownClass(cls):
-        cls.server.shutdown(); os.environ.pop("AICW_OLLAMA_URL")
+        cls.server.shutdown(); gemini.URL = cls.old_url
+        if cls.old_key is None: os.environ.pop("GEMINI_API_KEY", None)
+        else: os.environ["GEMINI_API_KEY"] = cls.old_key
 
     def make(self):
         uid = auth.create_user(uuid.uuid4().hex[:12], "synthetic-pass-1", auth.OFFICER)
@@ -58,15 +61,6 @@ class Stage6(unittest.TestCase):
             rag.history(other, cid, sid)
         with self.assertRaises(PermissionError):
             rag.history(other, other_case, sid)
-
-    def test_local_only(self):
-        for key, value in (("AICW_OLLAMA_URL", "http://example.com"), ("AICW_CHAT_MODEL", "x:120b-cloud")):
-            old = os.environ.get(key); os.environ[key] = value
-            try:
-                with self.assertRaises(ValueError):
-                    ollama.settings()
-            finally:
-                os.environ.pop(key) if old is None else os.environ.update({key: old})
 
     def test_page(self):
         REPLY["text"] = "Information is not available [S1]."

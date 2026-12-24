@@ -13,14 +13,27 @@ from app.ui.reports_page import ReportsPage
 from app.ui.admin_pages import AuditPage, SettingsPage
 
 STYLE = """
-QWidget { background:#0a1628; color:#dce8f5; font-family:'Segoe UI'; font-size:14px; }
-#side, #side QWidget { background:#0f2038; }
-QLineEdit, QPlainTextEdit, QDateEdit, QTableWidget, QHeaderView::section { background:#10243f; border:1px solid #1d3b63; padding:4px; }
-QPushButton { padding:9px 14px; border:0; border-radius:6px; }
-QPushButton:hover:enabled { background:#1b5799; }
-QPushButton:checked, #action { background:#14457a; color:#5ee7ff; }
-QPushButton:disabled { color:#60758f; }
-#title { font-size:24px; font-weight:600; color:#5ee7ff; }
+QWidget { background: #0b1424; color: #e7eef8; font-family: 'Segoe UI'; font-size: 14px; }
+#side, #side QWidget { background: #101f35; }
+#side QPushButton { background: transparent; color: #b8cbe0; border: 0; border-radius: 8px; text-align: left; padding: 10px 14px; }
+#side QPushButton:hover:enabled { background: #1c3553; color: #ffffff; }
+#side QPushButton:checked { background: #234a6a; color: #a5f3fc; border-left: 3px solid #45d4e5; }
+QLineEdit, QPlainTextEdit, QTextEdit, QDateEdit, QComboBox, QSpinBox { background: #14263e; color: #f1f6ff; border: 1px solid #304a69; border-radius: 7px; padding: 7px; selection-background-color: #287799; }
+QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus, QDateEdit:focus, QComboBox:focus { border: 1px solid #4ed0e5; }
+QTableWidget { background: #111f33; alternate-background-color: #172a43; gridline-color: #2a405b; border: 1px solid #304a69; border-radius: 8px; selection-background-color: #235a78; selection-color: #ffffff; }
+QHeaderView::section { background: #1b304b; color: #c9dbeb; border: 0; border-bottom: 1px solid #36516d; padding: 8px; font-weight: 600; }
+QPushButton { background: #1d3552; color: #eef7ff; border: 1px solid #385979; border-radius: 8px; padding: 9px 14px; font-weight: 600; }
+QPushButton:hover:enabled { background: #285276; border-color: #5abed0; }
+QPushButton:pressed { background: #15314c; }
+QPushButton:checked, #action { background: #176b83; color: #ffffff; border: 1px solid #3cc4d5; }
+#action:hover:enabled { background: #21879e; }
+QPushButton:disabled { background: #182438; color: #697b90; border-color: #27394d; }
+#title { font-size: 24px; font-weight: 700; color: #86e9f2; }
+#loginCard { background: #101f35; border: 1px solid #304a69; border-radius: 16px; }
+#loginCard QLabel { background: transparent; border: 0; }
+#loginEyebrow { color: #65c9dd; font-size: 12px; font-weight: 700; }
+#loginSubtitle { color: #a8bcd0; font-size: 14px; }
+QToolTip { background: #203a55; color: #ffffff; border: 1px solid #4a6c86; padding: 4px; }
 """
 
 class MainWindow(QMainWindow):
@@ -52,9 +65,17 @@ class MainWindow(QMainWindow):
             if w is not self and w.isVisible() and w.inherits("QDialog"):
                 w.close()
         page = QWidget()
-        box = QVBoxLayout(page)
-        box.setAlignment(Qt.AlignCenter)
+        outer = QVBoxLayout(page)
+        card = QWidget(objectName="loginCard")
+        card.setFixedWidth(440)
+        outer.addWidget(card, 0, Qt.AlignCenter)
+        box = QVBoxLayout(card)
+        box.setContentsMargins(32, 32, 32, 32)
+        box.setSpacing(12)
+        box.addWidget(QLabel("AI INVESTIGATION", objectName="loginEyebrow"))
         box.addWidget(QLabel("Sign in", objectName="title"))
+        box.addWidget(QLabel("Access your workspace", objectName="loginSubtitle"))
+        box.addSpacing(8)
         self.username = QLineEdit(placeholderText="Username")
         self.password = QLineEdit(placeholderText="Password", echoMode=QLineEdit.Password)
         self.message = QLabel(message or ("" if check_db()[0] else check_db()[1]))

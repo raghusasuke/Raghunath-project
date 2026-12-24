@@ -14,7 +14,7 @@ class ChatPage(QWidget):
         self.uid, self.future = uid, None
         box = QVBoxLayout(self)
         box.addWidget(QLabel("AI Investigation Chat", objectName="title"))
-        box.addWidget(QLabel("Local AI. Answers can be wrong: verify against the cited sources.", wordWrap=True))
+        box.addWidget(QLabel("Gemini sends your question and case sources to Google. Free-tier content may improve Google products. Verify answers against the evidence.", wordWrap=True))
         self.case, self.session = QComboBox(), QComboBox()
         box.addWidget(self.case)
         row = QHBoxLayout(); box.addLayout(row)
@@ -72,7 +72,7 @@ class ChatPage(QWidget):
                 raise ValueError("Type a question.")
             self.future = POOL.submit(rag.ask, self.uid, self.case.currentData(),
                                       self.session.currentData() or None, question)
-            self.busy(True); self.log.appendPlainText("Working on the local model..."); self.timer.start()
+            self.busy(True); self.log.appendPlainText("Working on the Gemini API..."); self.timer.start()
         if not self.future: guard(self, run)
 
     def poll(self):

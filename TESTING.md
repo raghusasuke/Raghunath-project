@@ -4,7 +4,7 @@ Automated offline:
 - Set QT_QPA_PLATFORM=offscreen
 - python -m unittest discover tests
 
-The suite injects an isolated mongomock database and uses synthetic data and a stand-in local AI
+The suite injects an isolated mongomock database and uses synthetic data and a stand-in Gemini
 server. It does not verify real replica-set transactions, permissions granted in Atlas, or networking.
 
 ## Live Atlas validation (separate test database)
@@ -20,7 +20,7 @@ server. It does not verify real replica-set transactions, permissions granted in
 1. Build with build_windows.ps1; run setup, then the app.
 2. Every screen renders; Tamil is readable on screen and in PDF and DOCX.
 3. Auto-lock and logout clear case data.
-4. With real Ollama models: ask in English and Tamil and check each citation.
+4. With Gemini and synthetic data: ask in English and Tamil and check each citation.
 5. An officer cannot see another officer's case through the app.
 6. Disconnect the network: database-dependent operations should show a safe error.
 
